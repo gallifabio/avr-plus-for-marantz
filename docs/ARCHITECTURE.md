@@ -755,7 +755,7 @@ flowchart LR
 | `server` | Server tests, production install, adds `web` as `public/`, zips | `avr-plus-for-marantz-server-<v>.zip` |
 | `android` | Node + JDK 21 + Android SDK (`setup-android` with explicit packages: `platform-tools`, `platforms;android-37.0`, `build-tools;36.0.0`; the action's default fails because the legacy `tools` package no longer exists), `ng build`, `cap sync`, `gradlew assembleDebug` with version properties | `avr-plus-for-marantz-<v>-debug.apk` |
 | `docker` | Buildx multi-arch, tags from `docker/metadata-action` (`X.Y.Z`, `X.Y`, `latest` on tags, `edge` on master). Pushes to `ghcr.io/<owner>/<repo>` except on pull requests. | container image |
-| `release` | Tags only: zips the web build and creates a GitHub Release with generated notes and all artifacts | GitHub Release |
+| `release` | Tags only: downloads the `web`, `server` and `android` artifacts **by name** (downloading all of them would also fetch the Docker build record and fail), zips the web build and creates a GitHub Release with generated notes and all artifacts | GitHub Release |
 
 Triggers: push to `master`, tags `v*`, pull requests, manual dispatch. Concurrency cancels outdated runs on the same ref.
 Permissions are minimal: `contents: read` by default, plus `packages: write` for the Docker job and `contents: write`

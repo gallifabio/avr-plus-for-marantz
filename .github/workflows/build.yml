@@ -167,6 +167,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
+        env:
+          # Don't upload the build record as a workflow artifact (not needed, and it confused the release job).
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -185,9 +188,20 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Download only our three artifacts by name. Downloading "all" also picks up the build record
+      # that docker/build-push-action uploads (*.dockerbuild), which fails to download/extract.
       - uses: actions/download-artifact@v5
         with:
-          path: artifacts
+          name: web
+          path: artifacts/web
+      - uses: actions/download-artifact@v5
+        with:
+          name: server
+          path: artifacts/server
+      - uses: actions/download-artifact@v5
+        with:
+          name: android
+          path: artifacts/android
       - name: Package web app
         run: cd artifacts/web && zip -qr ../avr-plus-for-marantz-web-${{ needs.version.outputs.name }}.zip .
       - uses: softprops/action-gh-release@v2

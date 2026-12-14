@@ -34,7 +34,9 @@ jobs:
             NAME="0.0.0-dev.${GITHUB_RUN_NUMBER}+${GITHUB_SHA::7}"
           fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          # Android versionCode must always increase, or an APK will not install over a newer one.
+          # 1000 + run number: grows with every CI run and stays above locally built APKs (versionCode < 1000).
+          echo "code=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
 
   web:
     name: Angular web app

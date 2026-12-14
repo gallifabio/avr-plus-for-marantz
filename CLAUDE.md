@@ -72,7 +72,8 @@ cp app/android/app/build/outputs/apk/debug/app-debug.apk out/avr-plus-for-marant
 docker compose up -d --build      # container name: avr-plus — stop it when done (it holds the Telnet slot)
 ```
 
-- Local APK builds so far: last one **0.1.8-local, versionCode 9**. Increase both for each new APK; keep only the
+- Local APK builds so far: last one **0.1.8-local, versionCode 9**. Increase both for each new APK and keep local
+  versionCodes **below 1000** (CI uses `1000 + run number`); keep only the
   latest APK in `out/`.
 - All APKs are signed with the committed debug key (`app/android/app/debug.keystore`), so they install as updates.
 - The user installs the APK by hand. Play Protect warns about it: they choose *More details → Install anyway*.
@@ -98,6 +99,9 @@ docker compose up -d --build      # container name: avr-plus — stop it when do
 - **Preset apply:** one channel at a time, waiting for the receiver's answer, with the UI blocked by a spinner. "Reset all
   to 0 dB" clears the selected and last-applied preset.
 - **Signal info:** audio only; the NR1506 exposes no video information and no bitrate.
+- **Releases:** pushing a tag `vX.Y.Z` (semantic versioning) creates the GitHub Release (web zip, server zip, debug APK)
+  and the GHCR image; the version comes only from the tag. Pushes to `master` only produce workflow artifacts. The user
+  tags and pushes; first public release: `v0.2.1`.
 
 ## Branding
 

@@ -685,7 +685,7 @@ needed.
 - Debug builds are signed with `android/app/debug.keystore`: store and key password `android`, alias `androiddebugkey`.
   The key is public on purpose. Local and CI builds share the same signature, so every new APK installs as an update.
   It is **not** suitable for distributing release builds.
-- `versionName` and `versionCode` come from `-PappVersionName` and `-PappVersionCode` (CI: tag name and run number).
+- `versionName` and `versionCode` come from `-PappVersionName` and `-PappVersionCode` (CI: the tag name, and `1000 + run number`). Local builds use codes below 1000, so a CI/release APK always installs over them; Android refuses an APK whose `versionCode` is lower than the installed one.
   Local builds default to `0.0.0-dev` and `1`.
 
 ### 6.4 Icons
@@ -750,7 +750,7 @@ flowchart LR
 
 | Job | What it does | Output |
 |---|---|---|
-| `version` | Tag `vX.Y.Z` → `X.Y.Z`; otherwise `0.0.0-dev.<run>+<sha>`. `versionCode` = run number. | job outputs |
+| `version` | Tag `vX.Y.Z` → `X.Y.Z`; otherwise `0.0.0-dev.<run>+<sha>`. `versionCode` = `1000 + run number` (always increasing, always above local builds). | job outputs |
 | `web` | `npm ci`, unit tests, `ng build --define APP_VERSION` | artifact `web` |
 | `server` | Server tests, production install, adds `web` as `public/`, zips | `avr-plus-for-marantz-server-<v>.zip` |
 | `android` | Node + JDK 21 + Android SDK (`setup-android` with explicit packages: `platform-tools`, `platforms;android-37.0`, `build-tools;36.0.0`; the action's default fails because the legacy `tools` package no longer exists), `ng build`, `cap sync`, `gradlew assembleDebug` with version properties | `avr-plus-for-marantz-<v>-debug.apk` |

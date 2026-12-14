@@ -752,7 +752,7 @@ flowchart LR
 | `version` | Tag `vX.Y.Z` → `X.Y.Z`; otherwise `0.0.0-dev.<run>+<sha>`. `versionCode` = run number. | job outputs |
 | `web` | `npm ci`, unit tests, `ng build --define APP_VERSION` | artifact `web` |
 | `server` | Server tests, production install, adds `web` as `public/`, zips | `avr-plus-for-marantz-server-<v>.zip` |
-| `android` | Node + JDK 21 + Android SDK, `ng build`, `cap sync`, `gradlew assembleDebug` with version properties | `avr-plus-for-marantz-<v>-debug.apk` |
+| `android` | Node + JDK 21 + Android SDK (`setup-android` with explicit packages: `platform-tools`, `platforms;android-37.0`, `build-tools;36.0.0`; the action's default fails because the legacy `tools` package no longer exists), `ng build`, `cap sync`, `gradlew assembleDebug` with version properties | `avr-plus-for-marantz-<v>-debug.apk` |
 | `docker` | Buildx multi-arch, tags from `docker/metadata-action` (`X.Y.Z`, `X.Y`, `latest` on tags, `edge` on master). Pushes to `ghcr.io/<owner>/<repo>` except on pull requests. | container image |
 | `release` | Tags only: zips the web build and creates a GitHub Release with generated notes and all artifacts | GitHub Release |
 

@@ -113,6 +113,10 @@ jobs:
           java-version: '21'
           cache: gradle
       - uses: android-actions/setup-android@v3
+        with:
+          # The action's default ("tools platform-tools") fails: the legacy "tools" package no longer exists.
+          # Install exactly what the project needs (compileSdk 37, build-tools used by AGP).
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
       - name: Build web assets and sync Capacitor
         working-directory: app
         run: |

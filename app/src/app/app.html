@@ -1,0 +1,104 @@
+<div class="shell" [class.wide]="wide()">
+  @if (wide()) {
+    <nav class="rail" aria-label="Main">
+      @for (item of nav; track item.path) {
+        <a class="rail-item" [routerLink]="item.path" routerLinkActive="active" #rla="routerLinkActive">
+          <span class="indicator"><mat-icon [class.filled]="rla.isActive">{{ item.icon }}</mat-icon></span>
+          <span class="rail-label">{{ item.label | t }}</span>
+        </a>
+      }
+    </nav>
+  }
+
+  <div class="main">
+    <mat-toolbar class="topbar">
+      <span class="title">{{ 'app.title' | t }}</span>
+      <span class="spacer"></span>
+      <span class="status" [class]="avr.status()" [matTooltip]="avr.lastError() ?? ''">
+        <span class="dot"></span>
+        <span class="status-text">{{ statusKey() | t }}</span>
+      </span>
+      @if (settings.configured) {
+        @if (avr.manuallyDisconnected()) {
+          <button matIconButton (click)="avr.connect()" [matTooltip]="'conn.connect' | t" [attr.aria-label]="'conn.connect' | t">
+            <mat-icon>link</mat-icon>
+          </button>
+        } @else {
+          <button matIconButton (click)="avr.disconnect()" [matTooltip]="'conn.disconnect' | t" [attr.aria-label]="'conn.disconnect' | t">
+            <mat-icon>link_off</mat-icon>
+          </button>
+        }
+      }
+      @if (avr.connected()) {
+        <button
+          matIconButton
+          class="power"
+          [class.on]="avr.isOn()"
+          (click)="avr.setPower(!avr.isOn())"
+          [attr.aria-label]="'home.power' | t"
+        >
+          <mat-icon>power_settings_new</mat-icon>
+        </button>
+      }
+    </mat-toolbar>
+    @if (avr.status() === 'connecting') {
+      <mat-progress-bar mode="indeterminate" class="progress" />
+    }
+
+    <main class="content">
+      @if (!settings.configured) {
+        <div class="banner">
+          <mat-icon>info</mat-icon>
+          <span>{{ 'conn.configure' | t }}</span>
+          <a matButton="tonal" routerLink="/settings">{{ 'conn.goSettings' | t }}</a>
+        </div>
+      } @else if (avr.manuallyDisconnected()) {
+        <div class="banner">
+          <mat-icon>link_off</mat-icon>
+          <span>{{ 'conn.manualHint' | t }}</span>
+          <button matButton="tonal" (click)="avr.connect()">{{ 'conn.connect' | t }}</button>
+        </div>
+      } @else if (avr.busy()) {
+        <div class="banner warn">
+          <mat-icon>devices</mat-icon>
+          <span>{{ (avr.gaveUp() ? 'conn.busyGaveUpHint' : 'conn.busyHint') | t }}</span>
+          @if (avr.gaveUp()) {
+            <button matButton="tonal" (click)="avr.connect()">
+              <mat-icon>refresh</mat-icon>{{ 'conn.retry' | t }}
+            </button>
+          }
+          <button
+            matButton="filled"
+            (click)="unlock()"
+            [disabled]="avr.unlocking()"
+            [matTooltip]="'conn.unlockHint' | t"
+          >
+            <mat-icon>lock_open</mat-icon>{{ 'conn.unlock' | t }}
+          </button>
+        </div>
+      } @else if (avr.status() === 'error') {
+        <div class="banner warn">
+          <mat-icon>wifi_off</mat-icon>
+          <span>{{ (avr.gaveUp() ? 'conn.gaveUpHint' : 'conn.offlineHint') | t }}</span>
+          @if (avr.gaveUp()) {
+            <button matButton="filled" (click)="avr.connect()">
+              <mat-icon>refresh</mat-icon>{{ 'conn.retry' | t }}
+            </button>
+          }
+        </div>
+      }
+      <router-outlet />
+    </main>
+  </div>
+
+  @if (!wide()) {
+    <nav class="bottom-nav" aria-label="Main">
+      @for (item of nav; track item.path) {
+        <a class="nav-item" [routerLink]="item.path" routerLinkActive="active" #rla="routerLinkActive">
+          <span class="indicator"><mat-icon [class.filled]="rla.isActive">{{ item.icon }}</mat-icon></span>
+          <span class="nav-label">{{ item.label | t }}</span>
+        </a>
+      }
+    </nav>
+  }
+</div>

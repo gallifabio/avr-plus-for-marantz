@@ -1,0 +1,193 @@
+name: Build & Release
+
+# Every push / PR builds the three deliverables and keeps them as workflow artifacts.
+# Pushing a tag like v1.2.3 also publishes a GitHub Release and a Docker image on GHCR.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '26'
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+      code: ${{ steps.v.outputs.code }}
+    steps:
+      - id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            NAME="${GITHUB_REF_NAME#v}"
+          else
+            NAME="0.0.0-dev.${GITHUB_RUN_NUMBER}+${GITHUB_SHA::7}"
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+  web:
+    name: Angular web app
+    needs: version
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npx ng test --watch=false
+      - run: npx ng build --define "APP_VERSION='${{ needs.version.outputs.name }}'"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: web
+          path: app/dist/avr-plus/browser
+          if-no-files-found: error
+
+  server:
+    name: Node.js server bundle
+    needs: [version, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Test
+        working-directory: server
+        run: |
+          npm ci
+          npm test
+      - name: Install production dependencies
+        working-directory: server
+        run: |
+          rm -rf node_modules
+          npm ci --omit=dev
+          npm pkg set version="${{ needs.version.outputs.name }}"
+      - uses: actions/download-artifact@v5
+        with:
+          name: web
+          path: server/public
+      - name: Package
+        run: |
+          mkdir -p out
+          cp README.md LICENSE server/
+          cd server && zip -qr ../out/avr-plus-for-marantz-server-${{ needs.version.outputs.name }}.zip package.json src public node_modules README.md LICENSE
+      - uses: actions/upload-artifact@v5
+        with:
+          name: server
+          path: out/*.zip
+          if-no-files-found: error
+
+  android:
+    name: Android APK (debug)
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+      - name: Build web assets and sync Capacitor
+        working-directory: app
+        run: |
+          npm ci
+          npx ng build --define "APP_VERSION='${{ needs.version.outputs.name }}'"
+          npx cap sync android
+      - name: Assemble debug APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug \
+            -PappVersionName="${{ needs.version.outputs.name }}" \
+            -PappVersionCode="${{ needs.version.outputs.code }}"
+          mkdir -p ../../out
+          cp app/build/outputs/apk/debug/app-debug.apk ../../out/avr-plus-for-marantz-${{ needs.version.outputs.name }}-debug.apk
+      - uses: actions/upload-artifact@v5
+        with:
+          name: android
+          path: out/*.apk
+          if-no-files-found: error
+
+  docker:
+    name: Docker image
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=edge,branch=main
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=${{ needs.version.outputs.name }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, web, server, android, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: artifacts
+      - name: Package web app
+        run: cd artifacts/web && zip -qr ../avr-plus-for-marantz-web-${{ needs.version.outputs.name }}.zip .
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/avr-plus-for-marantz-web-*.zip
+            artifacts/server/*.zip
+            artifacts/android/*.apk

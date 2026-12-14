@@ -1,0 +1,15 @@
+# Run with:  docker compose up -d   then open http://localhost:3000
+# To use the image published by the GitHub pipeline instead of building locally,
+# replace "build: ." with "image: ghcr.io/<owner>/<repo>:latest".
+services:
+  avr-plus:
+    build: .
+    image: avr-plus:local
+    container_name: avr-plus
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      # Set to 1 only if the receiver is reachable on a non-private address.
+      ALLOW_ANY_TARGET: "0"

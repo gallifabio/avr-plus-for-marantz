@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AVR+ for Marantz</string>
+    <string name="title_activity_main">AVR+ for Marantz</string>
+    <string name="package_name">io.github.marantzremote</string>
+    <string name="custom_url_scheme">io.github.marantzremote</string>
+</resources>

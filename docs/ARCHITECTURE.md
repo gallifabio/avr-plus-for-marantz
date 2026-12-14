@@ -753,10 +753,10 @@ flowchart LR
 | `web` | `npm ci`, unit tests, `ng build --define APP_VERSION` | artifact `web` |
 | `server` | Server tests, production install, adds `web` as `public/`, zips | `avr-plus-for-marantz-server-<v>.zip` |
 | `android` | Node + JDK 21 + Android SDK, `ng build`, `cap sync`, `gradlew assembleDebug` with version properties | `avr-plus-for-marantz-<v>-debug.apk` |
-| `docker` | Buildx multi-arch, tags from `docker/metadata-action` (`X.Y.Z`, `X.Y`, `latest` on tags, `edge` on main). Pushes to `ghcr.io/<owner>/<repo>` except on pull requests. | container image |
+| `docker` | Buildx multi-arch, tags from `docker/metadata-action` (`X.Y.Z`, `X.Y`, `latest` on tags, `edge` on master). Pushes to `ghcr.io/<owner>/<repo>` except on pull requests. | container image |
 | `release` | Tags only: zips the web build and creates a GitHub Release with generated notes and all artifacts | GitHub Release |
 
-Triggers: push to `main`, tags `v*`, pull requests, manual dispatch. Concurrency cancels outdated runs on the same ref.
+Triggers: push to `master`, tags `v*`, pull requests, manual dispatch. Concurrency cancels outdated runs on the same ref.
 Permissions are minimal: `contents: read` by default, plus `packages: write` for the Docker job and `contents: write`
 for the release job.
 

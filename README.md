@@ -58,6 +58,40 @@ docker-compose.yml
 .github/workflows/  CI: web build, server bundle, debug APK, Docker image, releases
 ```
 
+## Preparing the Android build environment (Docker)
+
+You need this only to build the **Android APK locally**. Running the server, building the web app and the GitHub
+pipeline do not need it. You also don't need it if you have Android Studio or the Android SDK installed: in that case
+see [Development](#development).
+
+Building with Docker keeps the Android SDK in a Docker volume named `android-sdk`. Prepare that volume **once** before
+the first APK build. Do it again whenever the volume has been deleted, for example after cleaning up Docker to free disk
+space. The command downloads Google's Android command-line tools and accepts the SDK licences:
+
+```bash
+docker volume create android-sdk
+docker run --rm -v android-sdk:/sdk eclipse-temurin:21-jdk bash -c \
+  'apt-get update -qq && apt-get install -y -qq unzip curl >/dev/null \
+   && curl -sSfL -o /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip \
+   && mkdir -p /sdk/cmdline-tools && unzip -q /tmp/clt.zip -d /sdk/cmdline-tools \
+   && mv /sdk/cmdline-tools/cmdline-tools /sdk/cmdline-tools/latest \
+   && yes | /sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/sdk --licenses >/dev/null && echo "SDK ready"'
+```
+
+> On Windows, run it from Git Bash with `MSYS_NO_PATHCONV=1` set, so paths are not rewritten.
+
+Then build the debug APK. The first build downloads the Android platform and build-tools into the volume and fills the
+`gradle-cache` volume, so it takes longer:
+
+```bash
+cd app && npx ng build && npx cap sync android && cd ..   # or the same commands in a node:lts-alpine container
+docker run --rm -v "$PWD:/work" -v android-sdk:/sdk -v gradle-cache:/root/.gradle -e ANDROID_HOME=/sdk \
+  -w /work/app/android eclipse-temurin:21-jdk bash -c './gradlew --no-daemon assembleDebug'
+# → app/android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+The SDK and the Gradle cache together take about 2–3 GB of disk, plus the Docker images.
+
 ## Running
 
 ### Docker (recommended for the desktop)
@@ -120,6 +154,9 @@ cd android && ./gradlew assembleDebug
 ```
 
 ## Releases
+
+Every push to `master` builds everything (web app, server bundle, debug APK as workflow artifacts, Docker image
+tagged `edge`); you can also start it by hand from *Actions → Build & Release → Run workflow*.
 
 Push a tag `vX.Y.Z`: the workflow builds the web app, the server bundle, the debug APK and a multi-arch Docker image, and
 attaches them to a GitHub Release.

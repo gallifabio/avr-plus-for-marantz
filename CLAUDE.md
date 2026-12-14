@@ -51,6 +51,17 @@ docker run --rm -v "$W:/work" node:lts-alpine sh -c \
 # Server tests
 docker run --rm -v "$W:/work" -w /work/server node:lts-alpine node --test
 
+# ONE-TIME: prepare the Android SDK volume (needed before the first APK build, and again whenever the
+# Docker volume "android-sdk" has been deleted, e.g. after a Docker cleanup). It installs Google's command-line
+# tools and accepts the SDK licences; Gradle then downloads platform 37 and the build-tools on the first build.
+# Check first: docker run --rm -v android-sdk:/sdk alpine ls /sdk/cmdline-tools/latest/bin/sdkmanager
+docker volume create android-sdk && docker run --rm -v android-sdk:/sdk eclipse-temurin:21-jdk bash -c \
+  'apt-get update -qq && apt-get install -y -qq unzip curl >/dev/null \
+   && curl -sSfL -o /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip \
+   && mkdir -p /sdk/cmdline-tools && unzip -q /tmp/clt.zip -d /sdk/cmdline-tools \
+   && mv /sdk/cmdline-tools/cmdline-tools /sdk/cmdline-tools/latest \
+   && yes | /sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/sdk --licenses >/dev/null && echo "SDK ready"'
+
 # Debug APK (Android SDK + Gradle cache live in the named volumes android-sdk / gradle-cache)
 docker run --rm -v "$W:/work" -v android-sdk:/sdk -v gradle-cache:/root/.gradle -e ANDROID_HOME=/sdk \
   -w /work/app/android eclipse-temurin:21-jdk \
@@ -66,6 +77,9 @@ docker compose up -d --build      # container name: avr-plus — stop it when do
 - All APKs are signed with the committed debug key (`app/android/app/debug.keystore`), so they install as updates.
 - The user installs the APK by hand. Play Protect warns about it: they choose *More details → Install anyway*.
 - After changing the Android project, `npx cap sync android` must run before Gradle.
+- Everything in Docker is disposable and can be rebuilt (the user cleans Docker when disk space runs low). Images are
+  pulled again automatically and `gradle-cache` refills on the next build, but **`android-sdk` must be prepared again**
+  with the one-time command above before building an APK. A full rebuild needs about 3–4 GB of disk.
 - When testing the web app in a browser, a hash change does not reload the page: call `location.reload()` after a
   rebuild.
 

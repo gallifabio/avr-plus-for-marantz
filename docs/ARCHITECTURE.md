@@ -633,6 +633,7 @@ The `android/` project is committed, because it contains the native plugin and c
 |---|---|
 | `app/src/main/java/io/github/marantzremote/TelnetPlugin.java` | Native TCP client |
 | `app/src/main/java/io/github/marantzremote/MainActivity.java` | Registers the plugin (`registerPlugin(TelnetPlugin.class)` **before** `super.onCreate`), enables edge-to-edge |
+| `build.gradle` (root) | Repositories: `google()`, `mavenCentral()` and Google's Maven Central mirror as a fallback |
 | `app/build.gradle` | `versionCode` / `versionName` from the Gradle properties `appVersionCode` / `appVersionName`; shared debug signing config |
 | `app/debug.keystore` | Debug key committed on purpose (see §6.3) |
 | `variables.gradle` | SDK levels: min 26, compile/target 37 |
@@ -850,5 +851,6 @@ Settings.
 | APK does not install over a previous build | The previous build was signed with a different key. Uninstall once; from then on the shared debug key keeps updates working. |
 | `ng test` times out in Docker on Windows ("Timeout waiting for worker") | The bind-mounted `node_modules` is too slow for Vitest workers. Copy the project into the container file system (or a named volume) before running the tests. CI is not affected. |
 | Presets missing on another device | Presets live in each device's local storage. Export/import is planned. |
+| CI `android` job: Gradle "Could not find" for every Maven Central artifact (e.g. `kotlin-stdlib`, `guava`) while Google artifacts resolve | Maven Central did not serve the runner properly (seen once, not reproducible locally). `app/android/build.gradle` lists Google's official Maven Central mirror (`maven-central.storage-download.googleapis.com`) as a fallback repository, so Gradle retries there. Re-run the job if it still happens. |
 | Phone on mobile data / wrong Wi-Fi: "Cannot reach the receiver after 3 attempts" | Expected: the app stops after 3 attempts instead of retrying forever. Join the receiver's Wi-Fi and press **Retry**. |
 | Channel levels jumping to unexpected values (e.g. +12 dB) | Fixed in 0.1.7: accidental touches while scrolling no longer move sliders, stale echoes are ignored, and levels are re-read whenever the Channels page opens. |

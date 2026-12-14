@@ -5,6 +5,9 @@ buildscript {
     repositories {
         google()
         mavenCentral()
+        // Fallback: Google's official mirror of Maven Central. Some CI runs got "Could not find" for every
+        // Maven Central artifact (google() worked): Gradle moves on to this mirror when Central answers 404.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:9.4.1'
@@ -21,6 +24,7 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") } // see buildscript
     }
 }
 
